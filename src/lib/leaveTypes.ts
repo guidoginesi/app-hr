@@ -53,6 +53,10 @@ const SUPERPOSICIONES_PERMITIDAS: [LeaveTypeCode, LeaveTypeCode][] = [
   ['remote_work_trip', 'remote_work'],
   // Enfermarse no se planifica ni se pospone: se carga cuando pasa.
   ['sick', 'remote_work'],
+  // Igual que un Día Pow: el día del examen es un día libre dentro de una
+  // semana remota. Sin esto, quien tenía un examen aprobado no podía pedir la
+  // semana remota que lo contenía (pasó con Karen, dic-2026).
+  ['study', 'remote_work'],
 ];
 
 /** ¿Estas dos licencias pueden compartir fechas? El orden no importa. */
