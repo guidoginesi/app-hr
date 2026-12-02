@@ -90,10 +90,26 @@ export function evaluateAdvanceRules(input: {
   return { rules, classification, requiresReason: classification !== 'standard', failedAuto };
 }
 
-/** Mes de descuento por defecto = próximo mes calendario. */
+/**
+ * Mes de descuento por defecto = el mes en que se pide, en hora de Argentina.
+ *
+ * Los períodos de liquidación se nombran por el mes trabajado: el «período
+ * noviembre» es el sueldo de noviembre, que se paga a principios de diciembre.
+ * Antes esto devolvía el mes siguiente, y un adelanto pedido en noviembre
+ * quedaba para el período de diciembre: la planilla de noviembre salía sin el
+ * descuento (pasó con los adelantos de nov-2026, lo marcó Administración).
+ */
 export function defaultDiscountPeriod(now: Date): { year: number; month: number } {
-  const d = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-  return { year: d.getFullYear(), month: d.getMonth() + 1 };
+  // El servidor corre en UTC: a las 21 h del último día ya sería el mes siguiente.
+  const [year, month] = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    year: 'numeric',
+    month: '2-digit',
+  })
+    .format(now)
+    .split('-')
+    .map(Number);
+  return { year, month };
 }
 
 export const ADVANCE_STATUS_LABELS: Record<SalaryAdvanceStatus, string> = {
