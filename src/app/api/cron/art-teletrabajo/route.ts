@@ -29,7 +29,8 @@ export async function GET(req: NextRequest) {
 
   // Pausado a pedido de Guido (dic-2026): no se mandan más los mails
   // «Teletrabajo-<CUIT> — Salida/Retorno» a la ART por ahora. Para volver a
-  // prenderlo, poner ART_TELETRABAJO_ENABLED=true en Vercel; no hace falta deploy.
+  // prenderlo, poner ART_TELETRABAJO_ENABLED=true en Vercel y redeployar (sin
+  // tocar código: las variables se leen en el deploy).
   if (process.env.ART_TELETRABAJO_ENABLED?.trim() !== 'true') {
     return NextResponse.json({ ok: true, paused: true });
   }
