@@ -27,6 +27,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  // Pausado a pedido de Guido (dic-2026): no se mandan más los mails
+  // «Teletrabajo-<CUIT> — Salida/Retorno» a la ART por ahora. Para volver a
+  // prenderlo, poner ART_TELETRABAJO_ENABLED=true en Vercel; no hace falta deploy.
+  if (process.env.ART_TELETRABAJO_ENABLED?.trim() !== 'true') {
+    return NextResponse.json({ ok: true, paused: true });
+  }
+
   const supabase = getSupabaseServer();
   const today = getArgentinaDateString();
   const tomorrow = addDaysToDateString(today, 1);
