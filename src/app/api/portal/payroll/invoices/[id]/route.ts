@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getPortalAuth } from '@/lib/checkAuth';
 import { getSupabaseServer } from '@/lib/supabaseServer';
+import { contentDisposition } from '@/lib/contentDisposition';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -124,7 +125,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
     return new NextResponse(fileData, {
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="${invoice.pdf_filename || 'factura.pdf'}"`,
+        'Content-Disposition': contentDisposition(invoice.pdf_filename || 'factura.pdf'),
         'Cache-Control': 'private, no-cache',
       },
     });

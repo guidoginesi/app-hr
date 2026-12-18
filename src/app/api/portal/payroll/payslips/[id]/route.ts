@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getPortalAuth } from '@/lib/checkAuth';
 import { getSupabaseServer } from '@/lib/supabaseServer';
 import { parsePayslipSlot } from '@/lib/payrollPayslips';
+import { contentDisposition } from '@/lib/contentDisposition';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -72,7 +73,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
     return new NextResponse(fileData, {
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="${filename}"`,
+        'Content-Disposition': contentDisposition(filename),
         'Cache-Control': 'private, no-cache',
       },
     });

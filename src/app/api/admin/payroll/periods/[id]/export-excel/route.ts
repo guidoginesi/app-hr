@@ -3,6 +3,7 @@ import { requireAdmin, requirePayrollViewer } from '@/lib/checkAuth';
 import { getSupabaseServer } from '@/lib/supabaseServer';
 import * as XLSX from 'xlsx';
 import { formatPayrollPeriodLabelFromKey, type PayrollPeriodType } from '@/lib/payrollPeriods';
+import { contentDisposition } from '@/lib/contentDisposition';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -79,7 +80,7 @@ export async function GET(_req: NextRequest, context: RouteContext) {
     return new NextResponse(buffer, {
       headers: {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'Content-Disposition': `attachment; filename="liquidaciones_${periodLabel}.xlsx"`,
+        'Content-Disposition': contentDisposition(`liquidaciones_${periodLabel}.xlsx`),
         'Cache-Control': 'private, no-cache',
       },
     });

@@ -9,6 +9,7 @@ import {
 } from '@/lib/payrollPayslips';
 import { notifyPayslipReplaced } from '@/lib/payrollReceiptReminders';
 import { parsearYGuardarDesglose } from '@/lib/payslipBreakdown';
+import { contentDisposition } from '@/lib/contentDisposition';
 
 /**
  * Lee el recibo y guarda su desglose. Va acá y no en la ruta de A&F porque esa
@@ -361,7 +362,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
     return new NextResponse(fileData, {
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `inline; filename="${filename}"`,
+        'Content-Disposition': contentDisposition(filename, 'inline'),
         'Cache-Control': 'private, no-cache',
       },
     });
