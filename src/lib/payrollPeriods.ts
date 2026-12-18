@@ -57,6 +57,44 @@ export function primerDiaDelPeriodo(
   return `${year}-${String(month).padStart(2, '0')}-01`;
 }
 
+/** El último día que cubre el período (YYYY-MM-DD). */
+export function ultimoDiaDelPeriodo(year: number, periodType: PayrollPeriodType, month: number): string {
+  if (periodType === 'SAC_1') return `${year}-06-30`;
+  if (periodType === 'SAC_2') return `${year}-12-31`;
+  const ultimo = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return `${year}-${String(month).padStart(2, '0')}-${String(ultimo).padStart(2, '0')}`;
+}
+
+/**
+ * ¿Esta persona entra en la planilla del período?
+ *
+ * Activos, siempre. Quien se dio de baja después de que terminó el período,
+ * también: lo trabajó entero. El problema eran las bajas DENTRO del período:
+ * entraban todas, y el SAC 2 de 2026 salió con nueve personas que ya habían
+ * cobrado todo en su liquidación final.
+ *
+ * - Relación de dependencia: nunca. El mes y el aguinaldo proporcional van en la
+ *   liquidación final que arma el estudio.
+ * - Monotributo: sólo en el período mensual del mes en que se fue, que es lo que
+ *   factura (el caso de Ruben Mavarez: 8 días de septiembre). En el aguinaldo, no.
+ *
+ * Decidido por Guido el 18/12/2026.
+ */
+export function entraEnLaPlanilla(
+  emp: { status: string | null; employment_type: string | null; termination_date: string | null },
+  period: { year: number; month: number; period_type: PayrollPeriodType },
+): boolean {
+  if (emp.status === 'active') return true;
+  if (emp.status !== 'terminated' || !emp.termination_date) return false;
+
+  const desde = primerDiaDelPeriodo(period.year, period.period_type, period.month);
+  const hasta = ultimoDiaDelPeriodo(period.year, period.period_type, period.month);
+  if (emp.termination_date < desde) return false;
+  if (emp.termination_date > hasta) return true;
+
+  return emp.employment_type !== 'dependency' && period.period_type === 'MONTHLY';
+}
+
 export function formatPayrollPeriodLabel(
   year: number,
   month: number,
