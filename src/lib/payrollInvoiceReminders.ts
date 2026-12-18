@@ -3,6 +3,7 @@ import { sendBatchEmails } from './emailService';
 import { renderEmail, getAppUrl, getReplyTo } from './email/layout';
 import { createSystemNotification } from './notificationService';
 import { formatPayrollPeriodLabelFromKey, type PayrollPeriodType } from './payrollPeriods';
+import { requiereFactura } from './payrollInvoices';
 
 /**
  * Recordatorios de factura pendiente (Monotributo).
@@ -64,7 +65,7 @@ export async function findPendingInvoices(
   let query = supabase
     .from('payroll_settlements_with_details')
     .select(
-      'id, first_name, last_name, email_to, employee_email, employee_user_id, period_year, period_month, period_type, period_status, sent_at',
+      'id, first_name, last_name, email_to, employee_email, employee_user_id, period_year, period_month, period_type, period_status, sent_at, total_a_facturar',
     )
     .eq('contract_type_snapshot', 'MONOTRIBUTO')
     .eq('status', 'SENT')
@@ -77,9 +78,13 @@ export async function findPendingInvoices(
 
   // Un período cerrado ya no espera nada: seguir reclamando sería pedir algo que
   // no vamos a usar.
-  return ((data ?? []) as unknown as (FacturaPendiente & { period_status: string })[]).filter(
-    (s) => s.period_status !== 'CLOSED',
-  );
+  //
+  // Una liquidación en $0 tampoco: no hay nada que facturar. Pasa con quien está
+  // de licencia sin goce o se está yendo. Antes les llegaba igual «Tenés una
+  // factura pendiente», hasta cuatro veces, en medio de una desvinculación.
+  return (
+    (data ?? []) as unknown as (FacturaPendiente & { period_status: string; total_a_facturar: number | null })[]
+  ).filter((s) => s.period_status !== 'CLOSED' && requiereFactura(s.total_a_facturar));
 }
 
 function etiquetaDePeriodo(s: FacturaPendiente): string {
