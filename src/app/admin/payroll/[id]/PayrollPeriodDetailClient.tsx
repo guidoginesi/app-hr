@@ -72,6 +72,7 @@ type Settlement = {
   sent_at?: string | null;
   requires_acknowledgement?: boolean | null;
   acknowledged_at?: string | null;
+  termination_date?: string | null;
 };
 
 /**
@@ -255,6 +256,24 @@ export function PayrollPeriodDetailClient({ periodId, soloLectura = false }: Pay
     } finally {
       setSavingRows((prev) => ({ ...prev, [settlementId]: false }));
     }
+  };
+
+  // Sacar a alguien de la planilla (típicamente una baja). Sólo en borrador.
+  const handleRemoveSettlement = async (settlement: Settlement) => {
+    if (!confirm(`¿Quitás a ${settlement.employee_name} de este período? Se borra su liquidación en borrador.`)) return;
+    const res = await fetch(`/api/admin/payroll/settlements/${settlement.id}`, { method: 'DELETE' });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      setMessage({ type: 'error', text: data.error || 'No se pudo quitar a la persona' });
+      return;
+    }
+    setSettlements((prev) => prev.filter((s) => s.id !== settlement.id));
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      next.delete(settlement.id);
+      return next;
+    });
+    setMessage({ type: 'success', text: `${settlement.employee_name} salió de la planilla.` });
   };
 
   const handleDeletePdf = (settlementId: string, slot: PayslipSlot) => {
@@ -721,6 +740,8 @@ export function PayrollPeriodDetailClient({ periodId, soloLectura = false }: Pay
                     onSave={handleSaveRow}
                     onUploadPdf={handleUploadPdf}
                     onDeletePdf={handleDeletePdf}
+                    canRemove={!soloLectura && period?.status === 'DRAFT' && settlement.status === 'DRAFT'}
+                    onRemove={() => handleRemoveSettlement(settlement)}
                     onDownloadInvoice={async () => {
                       const res = await fetch(`/api/admin/payroll/settlements/${settlement.id}/invoice`);
                       if (!res.ok) { alert('No se pudo obtener la factura'); return; }
@@ -745,6 +766,12 @@ export function PayrollPeriodDetailClient({ periodId, soloLectura = false }: Pay
   );
 }
 
+/** "2026-12-04" → "04/12/26". */
+function formatearBaja(fecha: string): string {
+  const [y, m, d] = fecha.split('-');
+  return `${d}/${m}/${y.slice(2)}`;
+}
+
 type SettlementRowProps = {
   settlement: Settlement;
   activeFilter: FilterTab;
@@ -765,6 +792,8 @@ type SettlementRowProps = {
   onUploadPdf: (id: string, file: File, slot: PayslipSlot) => void;
   onDeletePdf: (id: string, slot: PayslipSlot) => void;
   onDownloadInvoice: () => void;
+  canRemove: boolean;
+  onRemove: () => void;
 };
 
 function SettlementRow({
@@ -786,6 +815,8 @@ function SettlementRow({
   onDeletePdf,
   onDownloadInvoice,
   uploadingRows,
+  canRemove,
+  onRemove,
 }: SettlementRowProps) {
   const [loadingPdfSlot, setLoadingPdfSlot] = useState<PayslipSlot | null>(null);
   const [deletingPdfSlot, setDeletingPdfSlot] = useState<PayslipSlot | null>(null);
@@ -898,7 +929,19 @@ function SettlementRow({
           className="h-4 w-4 rounded border-[var(--border)] text-accent-foreground focus:ring-ring"
         />
       </td>
-      <td className="px-4 py-3 text-sm font-medium text-foreground">{settlement.employee_name}</td>
+      <td className="px-4 py-3 text-sm font-medium text-foreground">
+        <div className="flex flex-wrap items-center gap-2">
+          <span>{settlement.employee_name}</span>
+          {settlement.termination_date && (
+            <span
+              className="inline-flex items-center rounded-full bg-warning-subtle px-2 py-0.5 text-xs font-medium text-[var(--amber-600)]"
+              title="Esta persona ya no forma parte de Pow. Revisá si corresponde que esté en el período."
+            >
+              Baja {formatearBaja(settlement.termination_date)}
+            </span>
+          )}
+        </div>
+      </td>
       <td className="px-4 py-3">
         <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
           isMonotributo ? 'bg-accent text-accent-foreground' : 'bg-cat-violet-subtle text-cat-violet'
@@ -998,6 +1041,11 @@ function SettlementRow({
           {isMonotributo && hasChanges && (
             <Button size="sm" loading={isSaving} onClick={() => onSave(settlement.id)}>
               Guardar
+            </Button>
+          )}
+          {canRemove && settlement.termination_date && (
+            <Button size="sm" variant="ghost" onClick={onRemove}>
+              Quitar
             </Button>
           )}
         </div>

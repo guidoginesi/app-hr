@@ -45,6 +45,18 @@ export async function GET(req: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: settError.message }, { status: 500 });
     }
 
+    // Las bajas, para marcarlas en la planilla. La vista no trae el estado de la
+    // persona, sólo el contrato congelado en la liquidación.
+    const empleadoIds = [...new Set((rawSettlements || []).map((s: any) => s.employee_id))];
+    const { data: bajas } = empleadoIds.length
+      ? await supabase
+          .from('employees')
+          .select('id, termination_date')
+          .in('id', empleadoIds)
+          .eq('status', 'terminated')
+      : { data: [] };
+    const fechaDeBaja = new Map((bajas ?? []).map((e) => [e.id as string, e.termination_date as string | null]));
+
     // Map DB view columns → client-expected field names
     const settlements = (rawSettlements || []).map((s: any) => ({
       id: s.id,
@@ -74,6 +86,8 @@ export async function GET(req: NextRequest, context: RouteContext) {
       // Recepción del recibo
       requires_acknowledgement: s.requires_acknowledgement ?? true,
       acknowledged_at: s.acknowledged_at ?? null,
+      // Baja de la persona (null si sigue activa)
+      termination_date: fechaDeBaja.get(s.employee_id) ?? null,
     }));
 
     return NextResponse.json({ period, settlements });

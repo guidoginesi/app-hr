@@ -61,6 +61,51 @@ export async function GET(req: NextRequest, context: RouteContext) {
   }
 }
 
+// DELETE /api/admin/payroll/settlements/[id] - Quitar a alguien de la planilla
+//
+// Sólo mientras todo está en borrador: una liquidación lista para enviar o
+// enviada ya tiene rastro (mail, recibo, factura) y borrarla lo perdería. Se usa
+// para sacar a quien no tendría que estar, típicamente una baja.
+export async function DELETE(_req: NextRequest, context: RouteContext) {
+  try {
+    const { isAdmin } = await requireAdmin();
+    if (!isAdmin) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const { id } = await context.params;
+    const supabase = getSupabaseServer();
+
+    const { data: settlement, error } = await supabase
+      .from('payroll_employee_settlements')
+      .select('id, status, period:payroll_periods(status)')
+      .eq('id', id)
+      .single();
+
+    if (error || !settlement) {
+      return NextResponse.json({ error: 'Liquidación no encontrada' }, { status: 404 });
+    }
+
+    const periodStatus = (settlement.period as unknown as { status: string } | null)?.status;
+    if (settlement.status !== 'DRAFT' || periodStatus !== 'DRAFT') {
+      return NextResponse.json(
+        { error: 'Sólo se puede quitar a alguien mientras el período y su liquidación están en borrador.' },
+        { status: 400 },
+      );
+    }
+
+    const { error: delError } = await supabase.from('payroll_employee_settlements').delete().eq('id', id);
+    if (delError) {
+      return NextResponse.json({ error: delError.message }, { status: 500 });
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error('Error in DELETE /api/admin/payroll/settlements/[id]:', error);
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Error inesperado' }, { status: 500 });
+  }
+}
+
 // PATCH /api/admin/payroll/settlements/[id] - Update settlement (alias of PUT)
 export async function PATCH(req: NextRequest, context: RouteContext) {
   return PUT(req, context);

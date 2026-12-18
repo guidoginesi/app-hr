@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { requireAdmin, requirePayrollViewer } from '@/lib/checkAuth';
 import { getSupabaseServer } from '@/lib/supabaseServer';
 import { applyAdvancesToPeriod } from '@/lib/payrollAdvances';
-import { buildPeriodKey, formatPayrollPeriodLabel, resolvePeriodMonth, type PayrollPeriodType, primerDiaDelPeriodo } from '@/lib/payrollPeriods';
+import { buildPeriodKey, formatPayrollPeriodLabel, resolvePeriodMonth, type PayrollPeriodType, primerDiaDelPeriodo, entraEnLaPlanilla } from '@/lib/payrollPeriods';
 
 const CreatePeriodSchema = z.object({
   year: z.number().int().min(2020).max(2100),
@@ -133,11 +133,18 @@ export async function POST(req: NextRequest) {
     // quedaba sin ella. Estuvo cerca de pasar: Ruben Mavarez trabajó 8 días de
     // septiembre, el período se generó el 28/09 y su baja se cargó el 29. Con
     // un día de diferencia se quedaba sin cobrar lo que ya había trabajado.
+    //
+    // Pero no toda baja del período entra: ver entraEnLaPlanilla (quien es de
+    // relación de dependencia cobra todo en su liquidación final, y el SAC de un
+    // monotributista que se fue no va por planilla).
     const desde = primerDiaDelPeriodo(year, period_type, month);
-    const { data: employees, error: empError } = await supabase
+    const { data: candidatos, error: empError } = await supabase
       .from('employees')
-      .select('id, employment_type, personal_email, work_email, status')
+      .select('id, employment_type, personal_email, work_email, status, termination_date')
       .or(`status.eq.active,and(status.eq.terminated,termination_date.gte.${desde})`);
+    const employees = (candidatos ?? []).filter((emp) =>
+      entraEnLaPlanilla(emp, { year, month, period_type }),
+    );
 
     if (empError) {
       console.error('Error fetching employees:', empError);
