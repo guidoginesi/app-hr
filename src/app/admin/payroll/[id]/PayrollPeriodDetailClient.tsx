@@ -8,6 +8,7 @@ import {
 } from '@/lib/payrollPeriods';
 
 import { payslipHasBothPdfs, type PayslipSlot } from '@/lib/payrollPayslips';
+import { FACTURA_POR_OTRO_MEDIO, requiereFactura } from '@/lib/payrollInvoices';
 import { Button } from '@pow/ui/components/ui/button';
 import { SkeletonRows } from '@pow/ui/components/ui/skeleton';
 import { ReceiptAcknowledgementSection } from './ReceiptAcknowledgementSection';
@@ -962,7 +963,11 @@ function SettlementRow({
       {(activeFilter === 'MONOTRIBUTO' || activeFilter === 'all') && (
         <td className="px-4 py-3">
           {isMonotributo ? (
-            settlement.invoice_storage_path ? (
+            settlement.invoice_storage_path === FACTURA_POR_OTRO_MEDIO ? (
+              <span className="text-xs font-medium text-foreground" title={settlement.invoice_filename ?? undefined}>
+                ✓ Por otro medio
+              </span>
+            ) : settlement.invoice_storage_path ? (
               <button
                 onClick={async () => { setDownloadingInvoice(true); await onDownloadInvoice(); setDownloadingInvoice(false); }}
                 disabled={downloadingInvoice}
@@ -970,6 +975,10 @@ function SettlementRow({
               >
                 {downloadingInvoice ? 'Abriendo...' : '✓ Ver factura'}
               </button>
+            ) : !requiereFactura(settlement.total) ? (
+              <span className="text-xs text-muted-foreground" title="Liquidación en $0: no hay nada que facturar">
+                No corresponde
+              </span>
             ) : (
               <span className="text-xs font-medium text-[var(--amber-600)]">Pendiente</span>
             )
